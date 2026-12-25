@@ -34,7 +34,7 @@ powershell -ExecutionPolicy Bypass -File install.ps1
 | **Long What-If Stories** (8–10 min, 10–13 chapters) | 16:9 widescreen, cartoon engine | `docs/what-if-stories.md`, `docs/start-prompt.md` | `stories/space-100-years/`, `stories/jump-anywhere/`, `stories/double-every-hour/` *(git-ignored)* |
 | **Explainer Shorts** (*Explained By Building*) | 9:16 vertical, path-traced, chunked | `docs/explainer-shorts.md` | `stories/speaker/` (template), `stories/electric-fan/` *(git-ignored)* |
 | **Cartoon Shorts** (engine stories) | 9:16 or 16:9, toon engine | `.agents/skills/animation-engine/SKILL.md`, `engine/SCENE_API.md` | `examples/avalanche/`, `examples/quick-test/`, `examples/character-swap/` |
-| **Low-Poly Twist Shorts** (*If That Doesn't Work*) | 9:16 vertical (~12–15 s), realistic low-poly + comedy twist | `.agents/skills/animation-engine/SKILL.md`, `engine/SCENE_API.md` | `stories/fishing-grip/`, `stories/campfire-twist/`, `stories/coconut-twist/` *(git-ignored)* |
+| **Low-Poly Twist Shorts** (*If That Doesn't Work*) | 9:16 vertical (~12–15 s), realistic low-poly + comedy twist | `docs/twist-shorts.md`, `.agents/skills/animation-engine/SKILL.md` | `examples/twist-shorts/` (`_shared/` + all 7 episode scripts) |
 
 ## 4. Core Rules & Docs
 - **Rules & checks:** `AGENTS.md` (read automatically by `CLAUDE.md` and `GEMINI.md`)
