@@ -45,16 +45,18 @@ def sheet(path):
         fps = cap.get(cv.CAP_PROP_FPS)
         items = []
         f = 0
+        wide = cap.get(cv.CAP_PROP_FRAME_WIDTH) > cap.get(cv.CAP_PROP_FRAME_HEIGHT)
+        tile = (384, 216) if wide else (216, 384)
         while cap.grab():
             if f == round(len(items) * fps):
                 ok, im = cap.retrieve()
                 if not ok:
                     raise ValueError(f"Frame {f} did not decode")
-                items.append((f"{len(items)}s", cv.resize(im, (216, 384), interpolation=cv.INTER_AREA)))
+                items.append((f"{len(items)}s", cv.resize(im, tile, interpolation=cv.INTER_AREA)))
             f += 1
         if not items or f != round(cap.get(cv.CAP_PROP_FRAME_COUNT)):
             raise ValueError(f"Incomplete decode at {f}")
         print(f"{f} frames at {fps:g} fps")
-        grid(items, path.with_name("sheet.jpg"), 9)
+        grid(items, path.with_name("sheet.jpg"), 6 if wide else 9)
     finally:
         cap.release()

@@ -20,6 +20,12 @@ class Scene:
     music: float = 1.0
     signs: tuple = ()
     shader: str = ""
+    landscape: bool = False  # 16:9 widescreen instead of the 9:16 Short
+    look: object = None  # an engine.look.Look: this story's own house style
+
+    @property
+    def aspect(self):
+        return 16 / 9 if self.landscape else 9 / 16
 
     def __post_init__(self):
         if self.fps != 30 or self.audio_start < 0:
@@ -52,6 +58,6 @@ class Scene:
         m.eye = eye
         m.shot = shot.name
         m.air = Air()
-        m.uniforms = dict(tm=t, normalBlend=0.61, glint=-10.0, flash=0.0, burst=(0.0, 0.0, 0.0))
+        m.uniforms = dict(tm=t, normalBlend=0.61, glint=-10.0, flash=0.0, burst=(0.0, 0.0, 0.0), defocus=0.0)
         self.animate(m, t)
         return m

@@ -1,0 +1,7 @@
+# Optional: free, offline voice (python -m engine voice <story> --local ...). No account or API key.
+# Kokoro speaks the script; Whisper times your own recordings. Models go to <engine>/models (or ENGINE_MODELS):
+#   models/kokoro/kokoro-v1.0.onnx and voices-v1.0.bin from
+#   https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.1
+#   models/whisper/ is filled on first use (Whisper small.en, about 470 MB).
+kokoro-onnx>=0.6.1
+faster-whisper>=1.2.1

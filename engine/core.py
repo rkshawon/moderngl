@@ -5,6 +5,8 @@ import numpy as np
 from scipy.interpolate import CubicSpline, PchipInterpolator
 from scipy.ndimage import gaussian_filter1d
 
+from engine import look as _look
+
 
 def V(*args):
     return np.array(args, dtype=float)
@@ -111,7 +113,7 @@ class Mesh:
                 if k in (6, 7)
                 else 0.031
             )
-            shell = p + width * n
+            shell = p + width * _look.current.outline * n
 
             self.add(shell, 3, n=n)
 

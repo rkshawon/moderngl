@@ -2,13 +2,15 @@ in vec2 uv;
 out vec4 color;
 uniform sampler2D source;
 uniform float focus,blur,weight;
+uniform float defocus;  // 0-1 from the scene: the whole picture out of focus (short-sighted view)
 uniform vec2 texel;
 uniform float mipOffset;
 void main(){
     vec4 center=textureLod(source,uv,0.);
     vec3 c=center.rgb;
     float R=blur*min(.02,.0063*abs(1.-focus/max(.02,center.a)));
-    vec2 bokeh=vec2(1.777778,1.)*R;
+    R=max(R,defocus*.03);
+    vec2 bokeh=vec2(1./ASPECT,1.)*R;
     vec2 r=vec2(.761,.649);
     if(R>.00056){
         float sum=1.;
@@ -60,6 +62,16 @@ void main(){
     c=(c-.43)*1.063+.429;
     c+=vec3(.014,.019,.042)*(1.-smoothstep(.11,.42,c.r));
     c=min(c,vec3(.891))+.126*(1.-exp(-max(c-.891,0.)*7.98));
+    if(paper>0.||warmth!=0.||saturation!=1.){  // the story's colour finish
+        float lum=dot(c,vec3(.299,.587,.114));
+        c=max(mix(vec3(lum),c,saturation),0.);
+        c*=1.+warmth*vec3(.045,.008,-.055);
+        c+=warmth*(.035*smoothstep(.45,.95,lum)*vec3(1.,.62,.25)-.025*(1.-smoothstep(0.,.4,lum))*vec3(.25,.35,1.));
+        vec2 g=uv*vec2(1./ASPECT,1.);
+        float fibre=noise(g*6.1)*.55+noise(g*23.)*.3+noise(g*71.)*.15;
+        c*=1.-paper*(.5-fibre)*.16;
+        c+=paper*(hash(gl_FragCoord.xy*.71)-.5)*.02;
+    }
     vec2 m=(uv-.5)*vec2(1.24,1.);
     c*=1.-.33*pow(dot(m,m),1.52);
     c+=(hash(gl_FragCoord.xy+fract(tm)*111.)-.5)*.014;

@@ -10,12 +10,16 @@ uniform vec3 light,burst;
 uniform float rimGain,glint,normalBlend;
 
 #define sun light
+const float ASPECT=.5625;
 const vec3 air=vec3(.757,.868,1.);
 const vec3 gold=vec3(1.,.817,.53);
-const vec3 ink=vec3(.141,.083,.167);
+// The line colour and the story's house look (see engine/look.py); look 0 is the engine's own.
+uniform vec3 inkTone;
+uniform float look,warmth,saturation,paper;
+#define ink inkTone
 float sat(float x){return clamp(x,0.,1.);}
 float sq(float x){return x*x;}
-vec3 ray(vec2 uv){return normalize(basis*vec3((uv*2.-1.)*vec2(.5625,1.)*lens,-1.));}
+vec3 ray(vec2 uv){return normalize(basis*vec3((uv*2.-1.)*vec2(ASPECT,1.)*lens,-1.));}
 float noise(vec2 p){return textureLod(field,p,0.).x;}
 float hash(vec2 p){
     vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);

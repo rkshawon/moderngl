@@ -59,7 +59,8 @@ def _rim(renderer, frames, cap):
                 raise ValueError(f"Missing video frame {f}")
             frame = cv.resize(frame, (renderer.w, renderer.h), interpolation=cv.INTER_AREA)
         mask = renderer._mask()
-        mask[int(0.58 * renderer.h) : int(0.79 * renderer.h)] = 0
+        band = renderer.caption_y
+        mask[int((band - 0.105) * renderer.h) : int((band + 0.105) * renderer.h)] = 0
         for idx, name in enumerate(values, 1):
             values[name].extend(_pairs(frame, mask, idx))
     results = {}
@@ -79,9 +80,14 @@ def _rim(renderer, frames, cap):
     return results
 
 
-def _screen(points, vp):
+def _half(scene):
+    """Half the 1080p frame in pixels: (x, y)."""
+    return np.array([960, 540] if scene.landscape else [540, 960])
+
+
+def _screen(points, vp, half=(540, 960)):
     clip = np.asarray(points) @ vp[:, :3].T + vp[:, 3]
-    return clip[:, :2] / np.maximum(0.001, clip[:, 3:]) * [540, 960]
+    return clip[:, :2] / np.maximum(0.001, clip[:, 3:]) * half
 
 
 def _contacts(scene, shot, frames):
@@ -89,7 +95,8 @@ def _contacts(scene, shot, frames):
     rows = []
     for f in frames:
         t = f / scene.fps
-        eye, B, _, vp, _ = project(shot.spline(t))
+        eye, B, _, vp, _ = project(shot.spline(t), scene.aspect)
+        half = _half(scene)
         m = scene.geometry(t, eye, shot)
         for actor, side, plant, heel, toe in m.contacts:
             key = (actor, side, plant)
@@ -97,11 +104,11 @@ def _contacts(scene, shot, frames):
                 fixed[key] = (f, np.array([heel, toe], float))
             prev, ref = fixed[key]
             fixed[key] = (f, ref)
-            coords = _screen(ref, vp)
-            if np.any((ref - eye) @ (-B[:, 2]) < 0.06) or np.all(np.any(abs(coords) > [600, 1060], axis=1)):
+            coords = _screen(ref, vp, half)
+            if np.any((ref - eye) @ (-B[:, 2]) < 0.06) or np.all(np.any(abs(coords) > half + 60, axis=1)):
                 continue
             actual = np.array([heel, toe], "f4").astype(float)
-            screen = _screen(actual, vp)
+            screen = _screen(actual, vp, half)
             errors = np.linalg.norm(screen - coords, axis=1)
             rows.append(
                 dict(
@@ -166,7 +173,7 @@ def check(renderer, dest, video=None):
     held = sum(x["held"] for x in rows)
     ok = _report(
         "feet",
-        "1080x1920",
+        "1920x1080" if scene.landscape else "1080x1920",
         peak < 2 and (held > 0 or not scene.cast),
         f"{len(rows)} samples, {held} held, max {peak:.6f} px",
     )

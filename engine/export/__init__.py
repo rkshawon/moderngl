@@ -25,7 +25,7 @@ def _label(text):
     return np.array(tile.crop(tile.getbbox()))
 
 
-def caption(frame, t, words):
+def caption(frame, t, words, y=0.685):
     i = next((i for i in reversed(range(len(words))) if words[i]["s"] <= t + 0.016), -1)
     if i < 0 or t > words[i]["e"] + 0.3:
         return
@@ -43,11 +43,11 @@ def caption(frame, t, words):
     H, W = frame.shape[:2]
     dt = t - words[i]["s"]
     pop = 0.94 + 0.14 * ease(0, 0.044, dt) - 0.08 * ease(0.044, 0.109, dt)
-    scale = min(W * 0.00054, W * 0.86 / im.shape[1]) * pop
+    scale = min(min(W, H) * 0.00054, W * 0.86 / im.shape[1]) * pop
     w, h = [max(1, round(a * scale)) for a in im.shape[1::-1]]
     data = cv.resize(im, (w, h), interpolation=cv.INTER_AREA if scale < 1 else cv.INTER_CUBIC)
     x = (W - w) // 2
-    y = int(0.685 * H) - h // 2
+    y = int(y * H) - h // 2
     roi = frame[y : y + h, x : x + w]
     roi[:] = roi + data[:, :, 3:] / 255.0 * (data[:, :, 2::-1].astype(float) - roi)
 
@@ -91,7 +91,7 @@ def render(renderer, voice, frames, dest, cache):
             "-threads",
             "4",
             "-crf",
-            "17" if w == 540 else "14",
+            "17" if min(w, h) == 540 else "14",
             "-vf",
             "scale=out_color_matrix=bt709,format=yuv420p",
             "-colorspace",

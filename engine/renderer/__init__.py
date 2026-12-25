@@ -1,4 +1,4 @@
-"""Single-pass portrait export with floating-point shutter accumulation."""
+"""Single-pass 9:16 or 16:9 export with floating-point shutter accumulation."""
 
 from pathlib import Path
 
@@ -13,6 +13,7 @@ from ..characters import _material, _palette, _skull
 from ..core import Mesh, V, ease, unit
 from ..export import _font, caption
 from ..lighting import SUNS, sunlight
+from engine import look as _looks
 
 cv.setNumThreads(3)
 quad = """out vec2 uv;
@@ -77,12 +78,18 @@ def _textures(ctx, signs):
 class Renderer:
     def __init__(self, scene, width=540, words=()):
         self.scene = scene
+        self.look = _looks.use(scene.look)
         self.words = [w for w in words if w["s"] >= scene.audio_start]
-        self.w = width
-        self.h = width * 16 // 9
+        # `width` is the short side: 540, 1080 or 2160.
+        self.size = width
+        self.aspect = scene.aspect
+        self.w, self.h = (width * 16 // 9, width) if scene.landscape else (width, width * 16 // 9)
+        self.caption_y = 0.84 if scene.landscape else 0.685
         ctx = self.ctx = gl.create_standalone_context(require=330)
         print(ctx.info["GL_RENDERER"], flush=True)
         size = {540: (810, 1440), 1080: (1350, 2400), 2160: (2700, 4800)}[width]
+        if scene.landscape:
+            size = size[::-1]
         scale = 2 if width == 2160 else 1
 
         def target():
@@ -93,6 +100,8 @@ class Renderer:
         self.img, self.ct = target()
         self.final, _ = target()
         src = _code("common.glsl").replace(
+            "const float ASPECT=.5625;", f"const float ASPECT={self.w / self.h:.6f};"
+        ).replace(
             "#scene",
             scene.shader
             or """
@@ -168,7 +177,7 @@ void paint(inout vec3 col,int k,vec3 p,vec3 n,float nl,float a,float grit){}
         _set_uniform(self.model, solar=self.solar.T)
 
     def _exposure(self, t, weight):
-        eye, basis, lens, vp, focus = project(self.current.spline(t))
+        eye, basis, lens, vp, focus = project(self.current.spline(t), self.aspect)
         m = self.scene.geometry(t, eye, self.current)
         geom, flakes, soles = m.pack(), m.air.pack(), m.soles[:20]
         pads = np.zeros((40, 3), "f4")
@@ -196,6 +205,11 @@ void paint(inout vec3 col,int k,vec3 p,vec3 n,float nl,float a,float grit){}
             dawn=self.dawn,
             wide=ease(12, 82, focus),
             rimGain=self.current.rim,
+            look=float(self.look.face),
+            inkTone=tuple(self.look.ink),
+            warmth=self.look.warmth,
+            saturation=self.look.saturation,
+            paper=self.look.paper,
             **m.uniforms,
         )
         _set_uniform(self.model, palette=_palette(m, self.scene.cast), trace=False)
@@ -256,9 +270,9 @@ void paint(inout vec3 col,int k,vec3 p,vec3 n,float nl,float a,float grit){}
         quick = any(a <= f / self.scene.fps <= b for a, b in shot.fast)
         rush = any(a <= f / self.scene.fps <= b for a, b in shot.rush)
         samples = (
-            (10 if rush else 5 if quick else 2) if self.w == 540 else (20 if rush else 11 if quick else 5)
+            (10 if rush else 5 if quick else 2) if self.size == 540 else (20 if rush else 11 if quick else 5)
         )
-        if self.w == 2160:
+        if self.size == 2160:
             samples *= 2
         if still:
             samples = 1
@@ -271,7 +285,7 @@ void paint(inout vec3 col,int k,vec3 p,vec3 n,float nl,float a,float grit){}
         )
         frame = cv.resize(arr, (self.w, self.h), interpolation=cv.INTER_AREA)[::-1, :, ::-1].copy()
 
-        caption(frame, f / self.scene.fps + self.scene.audio_start, self.words)
+        caption(frame, f / self.scene.fps + self.scene.audio_start, self.words, self.caption_y)
         return frame
 
     def _mask(self):
@@ -296,7 +310,7 @@ void paint(inout vec3 col,int k,vec3 p,vec3 n,float nl,float a,float grit){}
         v, i = m.pack()
         self.buf.write(v)
         self.idx.write(i)
-        vp = project(np.r_[m.eye, 0, 0, -1, 9, 16, 0])[3]
+        vp = project(np.r_[m.eye, 0, 0, -1, 9, 16, 0], self.aspect)[3]
         _set_uniform(self.model, trace=True, eye=m.eye, vp=vp.T, palette=_palette(m, (spec,)))
         self.img.use()
         self.img.clear()

@@ -32,7 +32,8 @@ class Shot:
         self.spline = smooth(rows, self.sd)
 
 
-def project(a):
+def project(a, aspect=9 / 16):
+    """aspect is frame width / height: 9/16 portrait (default), 16/9 landscape."""
     eye = a[:3]
     direction = unit(a[3:6])
     focus, fov, bank = a[6:9]
@@ -45,7 +46,7 @@ def project(a):
     near, far = 0.06, 900
     proj = np.array(
         [
-            [16 / 9 / lens, 0, 0, 0],
+            [1 / (aspect * lens), 0, 0, 0],
             [0, 1 / lens, 0, 0],
             [0, 0, -(far + near) / (far - near), -2 * near * far / (far - near)],
             [0, 0, -1, 0],

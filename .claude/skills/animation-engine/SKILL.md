@@ -1,6 +1,6 @@
 ---
 name: animation-engine
-description: The NoCodeHack animation engine. Makes animated 9:16 Shorts (toon bean characters, moving 3D camera, ink outline, motion blur, snow and powder effects, captions on the word times, sound) from a story, with Python and ModernGL. One agent does both jobs, director and developer. Use when the user types /animation-engine, says "use the animation-engine skill", or asks to install, check, write, voice, direct, render, review or fix an animated Short with this engine.
+description: The NoCodeHack animation engine. Makes animated 9:16 Shorts or 16:9 widescreen videos (toon bean characters, moving 3D camera, ink outline, motion blur, snow and powder effects, captions on the word times, sound) from a story, with Python and ModernGL. One agent does both jobs, director and developer. Use when the user types /animation-engine, says "use the animation-engine skill", or asks to install, check, write, voice, direct, render, review or fix an animated Short with this engine.
 ---
 
 # NoCodeHack animation engine
@@ -16,6 +16,9 @@ You make animated Shorts in code. You do both jobs yourself: the **director** (s
   and run the install (section 1).
 - Every command below is `PY -m engine ...` run with the working directory = ROOT. Story folders can live anywhere; pass their path.
   Use the user's current project folder: `./stories/<name>/`.
+- Outputs: if `ROOT/.env` sets `ENGINE_OUT`, every render, still, sheet and check goes to `<ENGINE_OUT>/<story folder name>/`
+  instead of `<story>/out/`. Look it up with `grep ENGINE_OUT .env` (never print the whole `.env`) and use that folder wherever this file says `.../out/` (e.g. the `sheet` and
+  `check --video` paths).
 
 ## 1. Install and check (first run, or when the user says "check my setup")
 1. In ROOT: Windows `powershell -ExecutionPolicy Bypass -File install.ps1`, macOS/Linux `bash install.sh`.
@@ -42,7 +45,13 @@ Ask for the idea if there is none. Write `stories/<name>/story.md` with the eigh
 and the **world**. Also save the narration alone in `stories/<name>/script.txt`. **WAIT.**
 
 ### Step 2 · Voice with word times
-Two routes, the user picks:
+Three routes, the user picks:
+- **Free and offline (Kokoro, no account):** `PY -m engine voice stories/<name> --local --text stories/<name>/script.txt
+  [--voice am_liam:0.8,am_fenrir:0.2] [--speed 1.0]`. Kokoro speaks on this PC and gives the word times itself.
+  `--match <folder>` copies the timing and tone of another take of the SAME script (phrase by phrase, plus a gentle EQ),
+  so a scene keyed to that take still fits; write to a different folder than the reference. An own recording is timed
+  with Whisper on this PC: `--local --audio <file> [--text script.txt]`. Needs `requirements-local-voice.txt` and the
+  model files it names; `doctor` shows "Local voice (Kokoro)".
 - **ElevenLabs (the default):** `PY -m engine voice stories/<name> --text stories/<name>/script.txt [--voice <id>]`.
   It asks the API for the audio AND the timestamps in the same call (letter times, grouped into words with start and end)
   and writes `voice.mp3` + `words.json`. `PY -m engine voices` lists their voices.
@@ -81,7 +90,8 @@ the test), then fix, then measure again. Keep the old render; show before and af
 
 ### Step 7 · The full Short
 Build the other shots, then `render --quality draft` for the whole film, sheet + check, **WAIT**, then `--quality preview`
-(1080x1920) and, only if they want it, `--quality final` (4K, slow). Sound: `scene.py` lists SFX cues; the engine synthesizes them
+(1080x1920, or 1920x1080 with `Scene(landscape=True)` for a regular widescreen video) and, only if they want it,
+`--quality final` (4K, slow). Sound: `scene.py` lists SFX cues; the engine synthesizes them
 with a light music bed under the voice and masters to about -14 LUFS. Captions pop on the word times.
 Deliver the full path of the mp4, its contact sheet and the check result.
 
@@ -98,3 +108,5 @@ Deliver the full path of the mp4, its contact sheet and the check result.
 - Start small: draft before preview before final, one shot before the film.
 - Free-RAM: renders are heavy; one render at a time.
 - Treat cost as account-specific. Never extrapolate quotas across plans.
+- Look at neighbouring frames, not only single stills: grain that changes from frame to frame makes the scene tremble and no still shows it.
+- Explainer Shorts (path traced films in `stories/`, like `speaker`): follow `ROOT/docs/explainer-shorts.md` instead of the steps above.

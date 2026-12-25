@@ -48,6 +48,15 @@ def doctor():
         report("ELEVENLABS_API_KEY", found, "present" if found else "optional for bundled examples", True)
     except ImportError as e:
         report("ELEVENLABS_API_KEY", False, e, True)
+    try:
+        import kokoro_onnx  # noqa: F401
+
+        from .voice.local import KOKORO, MODELS
+
+        missing = [f for f in KOKORO if not (MODELS / "kokoro" / f).exists()]
+        report("Local voice (Kokoro)", not missing, f"missing {', '.join(missing)}" if missing else MODELS / "kokoro", True)
+    except ImportError:
+        report("Local voice (Kokoro)", False, "optional: pip install -r requirements-local-voice.txt", True)
     return int(not ok)
 
 
@@ -70,8 +79,10 @@ def main():
             )
         elif cmd == "voice":
             p.add_argument("--text", type=Path)
-            p.add_argument("--audio", type=Path, help="Send a recording to ElevenLabs for word times")
-            p.add_argument("--voice", default="TX3LPaxmHKxFdv7VOQHJ")
+            p.add_argument("--audio", type=Path, help="Time a recording (ElevenLabs, or Whisper on this PC with --local)")
+            p.add_argument("--local", action="store_true", help="Free and offline: Kokoro voice, Whisper for recordings")
+            p.add_argument("--voice", help="ElevenLabs voice id, or with --local a Kokoro voice or blend (am_liam:0.8,am_fenrir:0.2)")
+            p.add_argument("--match", type=Path, help="With --local: copy the timing and tone of this folder's take of the same script")
             p.add_argument("--model", default="eleven_multilingual_v2")
             p.add_argument("--speed", type=float, default=1.0)
         elif cmd == "still":
@@ -85,6 +96,9 @@ def main():
     cmd = args.command
     if cmd == "doctor":
         return doctor()
+    from dotenv import load_dotenv
+
+    load_dotenv(Path.cwd() / ".env")
     from .review import grid, save, sheet
     from .voice import _validate, synthesize, transcribe, voices
 
@@ -114,10 +128,21 @@ def main():
         return 0
     if cmd == "voice":
         text = args.text.read_text(encoding="utf-8-sig") if args.text else None
-        if args.audio:
+        if args.match and not args.local:
+            parser.error("--match works with --local")
+        if args.local:
+            from .voice.local import DEFAULT_VOICE, synthesize_local, transcribe_local
+
+            if args.audio:
+                transcribe_local(folder, args.audio, text)
+            elif text:
+                synthesize_local(folder, text, args.voice or DEFAULT_VOICE, args.speed, args.match)
+            else:
+                parser.error("voice needs --text or --audio")
+        elif args.audio:
             transcribe(folder, args.audio, text)
         elif text:
-            synthesize(folder, text, args.voice, args.model, args.speed)
+            synthesize(folder, text, args.voice or "TX3LPaxmHKxFdv7VOQHJ", args.model, args.speed)
         else:
             parser.error("voice needs --text or --audio")
         return 0
@@ -131,7 +156,8 @@ def main():
     if not scenes or any(name and not re.fullmatch(r"[\w-]+", name) for name in scenes):
         raise ValueError("Invalid variant names")
     words = _validate(json.loads((folder / "words.json").read_text(encoding="utf-8-sig")))
-    out = folder / "out"
+    out_root = os.environ.get("ENGINE_OUT", "").strip()
+    out = Path(out_root) / folder.resolve().name if out_root else folder / "out"
     cache = Path(os.environ.get("ENGINE_CACHE") or folder / ".cache")
     items = []
     results = {}
@@ -150,7 +176,8 @@ def main():
                     im = renderer.draw(f, still=True)
                     save(dest / f"frame-{f:05}.png", im)
                     items.append(
-                        (f"{name} {t:g}s".strip(), cv.resize(im, (360, 640), interpolation=cv.INTER_AREA))
+                        (f"{name} {t:g}s".strip(), cv.resize(im, (640, 360) if scene.landscape else (360, 640),
+                                                             interpolation=cv.INTER_AREA))
                     )
             elif cmd == "render":
                 render(renderer, folder / "voice.mp3", frames, dest / (args.quality + ".mp4"), cache)
@@ -166,7 +193,7 @@ def main():
     if items:
         if len(scenes) > 1:
             items = [item for i in range(len(args.at)) for item in items[i :: len(args.at)]]
-        grid(items, out / "grid.jpg", len(scenes) if len(scenes) > 1 else 5)
+        grid(items, out / "grid.jpg", len(scenes) if len(scenes) > 1 else (3 if scene.landscape else 5))
     if results:
         from .checks import summarize
 

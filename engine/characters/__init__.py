@@ -5,6 +5,7 @@ import numpy as np
 from PIL import ImageColor
 from scipy.interpolate import PchipInterpolator
 
+from .. import look as _look
 from ..core import V, align, lathe, lerp, roll, rot, tilt, unit, up
 from .presets import _EXPRESSIONS, _STYLES
 from .presets import CharacterSpec as CharacterSpec
@@ -68,7 +69,7 @@ def head_form():
 
 def _skull(m, head, H, who, spec, slot):
     q, uv, cheek = head_form()
-    view = H.T @ unit(m.eye - head)
+    view = unit(H.T @ unit(m.eye - head))  # H may carry the look's head size
     across = unit(V(view[2], 0, -view[0]))
     side = q @ across
     # Push out the receding cheek in profile, fading continuously through front view.
@@ -85,9 +86,10 @@ def _skull(m, head, H, who, spec, slot):
 
 def mitten(m, hand, elbow, d, B):
     arm = unit(hand - elbow)
-    m.ball(hand, 0.083, 8, 2)
-    m.ball(hand + B[:, 0] * (-0.064 * d) + B[:, 2] * 0.039, 0.042, 8, 2, n=10, m=7)
-    m.ball(hand - 0.072 * arm, (0.071, 0.024, 0.071), 11, 1, align(arm), 12, 7)
+    s = _look.current.hands
+    m.ball(hand, 0.083 * s, 8, 2)
+    m.ball(hand + B[:, 0] * (-0.064 * d * s) + B[:, 2] * 0.039 * s, 0.042 * s, 8, 2, n=10, m=7)
+    m.ball(hand - 0.072 * s * arm, (0.071 * s, 0.024 * s, 0.071 * s), 11, 1, align(arm), 12, 7)
 
 
 def fringe(m, q, B, o, k, c):
@@ -184,20 +186,24 @@ def pose(
     hands=None,
     id=None,
     expression=None,
+    elbow=0.0,
 ):
     who, slot = _material(m, spec, expression)
+    lk = _look.current
+    shape = np.array(_look.BODIES.get(lk.body, _look.BODIES["bean"]), float)
     o = np.asarray(o)
     A = rot(yaw)
     B = A @ roll(bank) @ tilt(lean)
     phase = min(who, 13)
-    H = A @ rot(turn) @ roll(bank * 1.1 + 0.043 * sin(t * 4 + phase)) @ tilt(nod)
+    # H also carries the look's head size, so everything placed on the head scales with it.
+    H = A @ rot(turn) @ roll(bank * 1.1 + 0.043 * sin(t * 4 + phase)) @ tilt(nod) * lk.head
     L = {4: 1.184, 5: 1.59, 6: 1.48}.get(who, 1.36)
     w = {4: 0.50, 5: 0.31, 7: 0.417}.get(who, 0.36)
     hip = o + A @ V(0.031 * sin(t * 4 + phase), L + 0.014 * sin(t * 6 + phase) + bob, 0)
-    head = hip + B @ V(0, 1.49, 0.082)
+    head = hip + B @ V(0, 1.49 + 0.46 * (lk.head - 1), 0.082)
     m.shape(
         hip,
-        w * V(0.009, 0.54, 0.78, 0.953, 1.056, 1.01, 0.934, 0.87, 0.61, 0.001),
+        w * V(0.009, 0.54, 0.78, 0.953, 1.056, 1.01, 0.934, 0.87, 0.61, 0.001) * shape,
         [0, 0.003, 0.026, 0.067, 0.25, 0.53, 0.9, 1.02, 1.1, 1.136],
         5,
         slot,
@@ -434,24 +440,27 @@ def pose(
         knee = (thigh + ankle) * 0.5 + A @ V(
             0.033 * d, 0, 0.081 + max(0.0, L - np.linalg.norm(thigh - ankle)) * 0.59
         )
-        m.leg(ankle, knee, thigh, d)
+        m.leg(ankle, knee, thigh, d, 0.029 * lk.limb)
         if who == 4:
             m.ball((foot + toe) / 2 + up * 0.089, (0.123, 0.058, 0.21), 15, 4, footA @ rot(d * 0.31), 17, 11)
             m.ball(toe + up * 0.144, 0.073, 7, slot)
             m.ball(foot + footA @ V(0.028 * d, 0.145, 0.081), (0.113, 0.041, 0.087), 7, slot, footA)
+        elif lk.boots:  # a round boot with a little turned-up toe
+            m.ball((foot + toe) / 2 + up * 0.075, V(0.1, 0.085, 0.165) * lk.limb, 8, d, footA, 14, 10)
+            m.ball(toe + up * 0.07 - footA @ V(0, 0, 0.03), V(0.085, 0.07, 0.08) * lk.limb, 8, d, footA, 12, 8)
         else:
             m.rod(ankle, toe + up * 0.041, 0.041, 8, d)
             m.ball(toe + up * 0.041, 0.041, 8, d, n=9, m=7)
         m.soles.append((foot, toe))
         if anchor is not None:
             m.contacts.append((id or spec.name, d, anchor, foot, toe))
-        sh = body(min(0.39, w * 0.92) * d, 0.872, 0.034)
+        sh = body(min(0.39, w * 0.92) * shape[6] * d, 0.872, 0.034)
         hand = (
             hands[i]
             if hands is not None and hands[i] is not None
             else body(d * (w + 0.136), 0.036 + 0.05 * sin(5 * t + d), 0.094)
         )
-        bend = V(0.108 * d, -0.18 if hand[1] > hip[1] + 0.3 else -0.02, -0.127)
-        m.leg(sh, (sh + hand) / 2 + B @ bend, hand, d, 0.032)
+        bend = V((0.108 + elbow) * d, -0.18 if hand[1] > hip[1] + 0.3 else -0.02, -0.127 - 0.15 * elbow)
+        m.leg(sh, (sh + hand) / 2 + B @ bend, hand, d, 0.032 * lk.limb)
         mitten(m, hand, sh, d, B)
     return head, H

@@ -181,3 +181,86 @@ vec3 beanClothes(float who){
     if(who==16.&&(Q.y<.122||Q.y>.9))base=trim;
     return base;
 }
+
+// A story's house face (look 1: round eyes with whites and a soft nose; look 2: tall glossy bean eyes).
+vec3 houseFace(vec2 p,vec3 c,float who){
+    float side=sign(p.x);
+    vec2 q=vec2(abs(p.x),p.y);
+    vec3 skin=palette[slot+1];
+    vec3 lips=who>=13.?palette[slot+8]:vec3(.47,.12,.17);
+    bool round=look<1.5;
+    bool angry=mood==4,sad=mood==6,wide=mood==2,smug=mood==1,laugh=mood==3,shut=mood==5;
+    // Thick rounded brows that tilt with the mood (inner end down when angry, up when sad).
+    float k=angry?.5:sad?-.45:wide?-.05:.12;
+    float by=(wide?.175:angry?.118:.128)+(round?0.:.006);
+    float bw=round?.021:.025;
+    if(bar(q,vec2(.072,by+k*(.072-.15)),vec2(round?.222:.205,by+k*((round?.222:.205)-.15)))<bw)c=ink;
+    vec2 e=q-vec2(round?.148:.135,-.028);
+    if(laugh){
+        if(abs(e.y+.004+5.2*e.x*e.x)<.017&&abs(e.x)<.072)c=ink;
+    }else if(shut){
+        if(abs(e.y+.012-4.*e.x*e.x)<.015&&abs(e.x)<.07)c=ink;
+    }else{
+        // The upper lid: slanted down to the nose when angry, half closed when smug, up at the nose when sad.
+        float lid=angry?.018+.55*e.x:smug?.004+.12*e.x:sad?.03-.45*e.x:1.;
+        if(round){
+            vec2 r=e/vec2(wide?.086:.075,wide?.1:.088);
+            float d=length(r);
+            if(d<1.2){
+                c=ink;
+                if(d<1.){
+                    c=vec3(.985,.975,.96);
+                    vec2 pc=e-vec2(-.012*side,sad?-.022:-.008);
+                    float pr=wide?.029:.041;
+                    if(length(pc)<pr)c=ink;
+                    if(length(pc-vec2(-.012*side,.014))<.012)c=vec3(1.);
+                }
+                if(e.y>lid)c=skin;
+                if(abs(e.y-lid)<.014&&d<1.22)c=ink;
+            }
+        }else{
+            vec2 r=e/vec2(.047,wide?.08:.071);
+            float d=length(r);
+            if(d<1.){
+                c=ink;
+                if(length(e-vec2(-.013*side,.026))<.016)c=vec3(1.);
+                if(length(e-vec2(.011*side,-.031))<.008)c=vec3(.85,.88,1.);
+                if(e.y>lid)c=skin;
+            }
+            if(e.y<=lid&&abs(e.y-lid)<.013&&abs(e.x)<.06&&lid<.5)c=ink;
+        }
+    }
+    if(round){  // a small soft nose
+        vec2 n=(p-vec2(0.,-.098))/vec2(.042,.032);
+        if(length(n)<1.)c=mix(c,skin*vec3(.86,.74,.72),.75*(1.-sq(length(n))));
+        if(length(p-vec2(-.012,-.088))<.01)c=mix(c,vec3(1.),.5);
+    }
+    // The mouth.
+    float my=round?-.205:-.19;
+    if(wide){
+        vec2 d=(p-vec2(0.,my-.02))/vec2(.042,.052);
+        if(length(d)<1.2)c=ink;
+        if(length(d)<.95)c=lips;
+    }else if(laugh){
+        float top=my+.03-.6*p.x*p.x,bot=my-.07+6.*p.x*p.x;
+        if(p.y<top+.012&&p.y>bot-.012&&abs(p.x)<.115)c=ink;
+        if(p.y<top&&p.y>bot&&abs(p.x)<.1)c=p.y<bot+.03?lips:vec3(.24,.06,.1);
+    }else if(smug){
+        float y=my+.012+2.3*sq(p.x-.015)+.11*p.x;
+        if(abs(p.y-y)<.013&&p.x>-.085&&p.x<.105)c=ink;
+        if(length(p-vec2(.108,y+.0))<.016&&p.x>.09)c=ink;
+    }else if(angry){
+        float y=my+.14*p.x-.01+1.2*sq(p.x);
+        if(abs(p.y-y)<.013&&abs(p.x)<.08)c=ink;
+    }else if(sad){
+        if(abs(p.y-(my-.005-2.4*p.x*p.x))<.013&&abs(p.x)<.07)c=ink;
+    }else{
+        if(abs(p.y-(my+1.6*p.x*p.x))<.012&&abs(p.x)<.055)c=ink;
+    }
+    if(who==4.||who==5.||who==10.){  // the mayor's moustache and friends
+        vec2 d=q-vec2(.076,my+.045);
+        float must=length(vec2(d.x*.61,d.y+.25*d.x+.018*sin(q.x*20.)));
+        if(must<(who==4.?.043:.036))c=ink+vec3(.112,.051,.035)*smoothstep(.72,.88,fract(q.x*28.));
+    }
+    return c;
+}
